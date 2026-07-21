@@ -92,14 +92,14 @@ const AdminDashboard = () => {
 
       {/* Grid: Recent Uploads & Download History */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginTop: '2rem' }} className="dashboard-subgrids">
-        
+
         {/* Recent Uploads Card */}
         <div className="glass-card" style={{ padding: '2rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
             <BiCloudUpload size={22} style={{ color: 'var(--accent-primary)' }} />
             <h2 style={{ fontSize: '1.2rem', fontWeight: 800 }}>Recent Uploads</h2>
           </div>
-          
+
           {stats.recentUploads.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
               No study materials uploaded yet.
@@ -150,10 +150,10 @@ const AdminDashboard = () => {
         {/* Charts & Quick Actions Card */}
         <div className="glass-card" style={{ padding: '2rem', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
-             <BiGlobe size={22} style={{ color: 'var(--accent-primary)' }} />
-             <h2 style={{ fontSize: '1.2rem', fontWeight: 800 }}>Quick Actions</h2>
+            <BiGlobe size={22} style={{ color: 'var(--accent-primary)' }} />
+            <h2 style={{ fontSize: '1.2rem', fontWeight: 800 }}>Quick Actions</h2>
           </div>
-          
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <Link to="/admin/upload" className="btn btn-primary" style={{ padding: '0.75rem', fontSize: '0.9rem' }}>
               <BiCloudUpload /> Upload

@@ -147,7 +147,7 @@ const Home = ({ settings = {} }) => {
       showToast('success', 'Starting download...');
 
       // Step 2: Trigger direct file download via anchor
-      const downloadUrl = `http://localhost:5000/api/download/${activeMaterial._id}?password=${encodeURIComponent(password)}`;
+      const downloadUrl = `https://acadex-backend-76ch.onrender.com${activeMaterial._id}?password=${encodeURIComponent(password)}`;
       const a = document.createElement('a');
       a.href = downloadUrl;
       a.download = activeMaterial.fileName || 'material';
@@ -249,7 +249,7 @@ const Home = ({ settings = {} }) => {
                   <div key={material._id} className="premium-card material-card" style={{ padding: 0 }}>
                     <div className="material-card-banner" style={{ background: material.thumbnailUrl ? 'none' : 'var(--accent-light)' }}>
                       {material.thumbnailUrl ? (
-                        <img src={`http://localhost:5000${material.thumbnailUrl}`} alt={material.title} className="material-card-thumb" />
+                        <img src={`https://acadex-backend-76ch.onrender.com${material.thumbnailUrl}`} alt={material.title} className="material-card-thumb" />
                       ) : (
                         <BiBookOpen className="material-card-icon" />
                       )}
@@ -345,7 +345,7 @@ const Home = ({ settings = {} }) => {
                   <div key={material._id} className="premium-card material-card" style={{ padding: 0 }}>
                     <div className="material-card-banner" style={{ background: material.thumbnailUrl ? 'none' : 'var(--accent-light)' }}>
                       {material.thumbnailUrl ? (
-                        <img src={`http://localhost:5000${material.thumbnailUrl}`} alt={material.title} className="material-card-thumb" />
+                        <img src={`https://acadex-backend-76ch.onrender.com${material.thumbnailUrl}`} alt={material.title} className="material-card-thumb" />
                       ) : (
                         <BiBookOpen className="material-card-icon" />
                       )}

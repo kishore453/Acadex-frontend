@@ -55,7 +55,7 @@ const ViewMaterial = () => {
       showToast('success', 'Starting download...');
 
       // Step 3: Trigger file download via direct anchor (single browser request, no double-count)
-      const downloadUrl = `http://localhost:5000/api/download/${material._id}?password=${encodeURIComponent(password)}`;
+      const downloadUrl = `https://acadex-backend-76ch.onrender.com/api/download/${material._id}?password=${encodeURIComponent(password)}`;
       const a = document.createElement('a');
       a.href = downloadUrl;
       a.download = material.fileName || 'material';
@@ -130,7 +130,7 @@ const ViewMaterial = () => {
         <div>
           {isPdf ? (
             <iframe
-              src={`http://localhost:5000${material.fileUrl}#toolbar=0`}
+              src={`https://acadex-backend-76ch.onrender.com${material.fileUrl}#toolbar=0`}
               className="pdf-frame"
               title={material.title}
             />
@@ -146,7 +146,7 @@ const ViewMaterial = () => {
               minHeight: '400px'
             }}>
               <img
-                src={`http://localhost:5000${material.fileUrl}`}
+                src={`https://acadex-backend-76ch.onrender.com${material.fileUrl}`}
                 alt={material.title}
                 style={{ maxWidth: '100%', maxHeight: '600px', borderRadius: 'var(--radius-sm)', objectFit: 'contain' }}
               />
