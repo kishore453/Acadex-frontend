@@ -14,6 +14,8 @@ import api from '../../services/api';
 import Dialog from '../../components/Dialog';
 import Toast from '../../components/Toast';
 
+const BACKEND = 'https://acadex-backend-76ch.onrender.com';
+
 const ViewMaterial = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -23,6 +25,7 @@ const ViewMaterial = () => {
   const [isDownloadOpen, setIsDownloadOpen] = useState(false);
   const [downloadPasswordError, setDownloadPasswordError] = useState('');
   const [toast, setToast] = useState(null);
+  const [iframeLoading, setIframeLoading] = useState(true);
 
   useEffect(() => {
     fetchMaterialDetails();
@@ -54,11 +57,12 @@ const ViewMaterial = () => {
       setIsDownloadOpen(false);
       showToast('success', 'Starting download...');
 
-      // Step 3: Trigger file download via direct anchor (single browser request, no double-count)
-      const downloadUrl = `https://acadex-backend-76ch.onrender.com/api/download/${material._id}?password=${encodeURIComponent(password)}`;
+      // Step 2: Trigger file download via direct anchor (single browser request, no double-count)
+      const downloadUrl = `${BACKEND}/api/download/${material._id}?password=${encodeURIComponent(password)}`;
       const a = document.createElement('a');
       a.href = downloadUrl;
       a.download = material.fileName || 'material';
+      a.rel = 'noreferrer';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -68,14 +72,13 @@ const ViewMaterial = () => {
     }
   };
 
-
   const showToast = (type, message) => {
     setToast({ type, message });
     setTimeout(() => setToast(null), 4000);
   };
 
   const formatBytes = (bytes) => {
-    if (bytes === 0) return '0 Bytes';
+    if (!bytes || bytes === 0) return '0 Bytes';
     const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
@@ -84,34 +87,38 @@ const ViewMaterial = () => {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '70vh' }}>
-        <div style={{
-          width: '40px',
-          height: '40px',
-          border: '4px solid var(--accent-glow)',
-          borderTopColor: 'var(--accent-primary)',
-          borderRadius: '50%',
-          animation: 'spin 1s linear infinite'
-        }} />
-        <p style={{ marginTop: '1rem', color: 'var(--text-secondary)' }}>Loading material preview...</p>
+      <div className="page-loader">
+        <div className="spinner spinner-lg" />
+        <p>Loading material preview...</p>
       </div>
     );
   }
 
   if (!material) {
     return (
-      <div style={{ textAlign: 'center', padding: '4rem 2rem' }}>
-        <h2>Material Not Found</h2>
-        <p style={{ color: 'var(--text-secondary)', margin: '1rem 0 2rem' }}>The requested document could not be loaded or has been deleted.</p>
-        <button className="btn btn-primary" onClick={() => navigate('/')}>Return Home</button>
+      <div style={{ textAlign: 'center', padding: '5rem 2rem' }}>
+        <h2 style={{ marginBottom: '1rem' }}>Material Not Found</h2>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>
+          The requested document could not be loaded or has been deleted.
+        </p>
+        <button className="btn btn-primary" onClick={() => navigate('/')}>
+          Return Home
+        </button>
       </div>
     );
   }
 
   // Determine file type
   const fileUrl = material.fileUrl.toLowerCase();
-  const isPdf = fileUrl.endsWith('.pdf');
-  const isImage = fileUrl.endsWith('.jpg') || fileUrl.endsWith('.jpeg') || fileUrl.endsWith('.png') || fileUrl.endsWith('.webp') || fileUrl.endsWith('.gif');
+  const isPdf    = fileUrl.endsWith('.pdf');
+  const isImage  = ['.jpg', '.jpeg', '.png', '.webp', '.gif'].some(ext => fileUrl.endsWith(ext));
+
+  const MetaRow = ({ label, value }) => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', fontSize: '0.9rem', gap: '1rem' }}>
+      <span style={{ color: 'var(--text-muted)', fontWeight: 600, flexShrink: 0 }}>{label}</span>
+      <span style={{ fontWeight: 700, textAlign: 'right', wordBreak: 'break-word' }}>{value}</span>
+    </div>
+  );
 
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem 1.5rem' }}>
@@ -119,7 +126,7 @@ const ViewMaterial = () => {
       <button
         onClick={() => navigate(-1)}
         className="btn btn-secondary"
-        style={{ marginBottom: '2rem', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+        style={{ marginBottom: '1.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
       >
         <BiChevronLeft size={20} />
         Back to Library
@@ -129,16 +136,28 @@ const ViewMaterial = () => {
         {/* Document Display Area */}
         <div>
           {isPdf ? (
-            <iframe
-              src={`https://acadex-backend-76ch.onrender.com${material.fileUrl}#toolbar=0`}
-              className="pdf-frame"
-              title={material.title}
-            />
+            <div className="pdf-frame-wrap">
+              {/* Loading overlay for iframe */}
+              {iframeLoading && (
+                <div className="pdf-loading-overlay">
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
+                    <div className="spinner" />
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Loading document...</p>
+                  </div>
+                </div>
+              )}
+              <iframe
+                src={`${BACKEND}${material.fileUrl}#toolbar=0`}
+                className="pdf-frame"
+                title={material.title}
+                onLoad={() => setIframeLoading(false)}
+              />
+            </div>
           ) : isImage ? (
             <div style={{
               background: 'var(--bg-secondary)',
               border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-sm)',
+              borderRadius: 'var(--radius-md)',
               padding: '2rem',
               display: 'flex',
               justifyContent: 'center',
@@ -146,17 +165,19 @@ const ViewMaterial = () => {
               minHeight: '400px'
             }}>
               <img
-                src={`https://acadex-backend-76ch.onrender.com${material.fileUrl}`}
+                src={`${BACKEND}${material.fileUrl}`}
                 alt={material.title}
-                style={{ maxWidth: '100%', maxHeight: '600px', borderRadius: 'var(--radius-sm)', objectFit: 'contain' }}
+                style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 'var(--radius-sm)', objectFit: 'contain' }}
+                loading="lazy"
+                decoding="async"
               />
             </div>
           ) : (
             // Fallback for DOCX, PPTX, ZIP, etc.
             <div className="preview-fallback glass-card">
-              <BiFile size={80} style={{ color: 'var(--accent-primary)', marginBottom: '1rem' }} />
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 800 }}>Preview not supported</h3>
-              <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', fontSize: '0.9rem' }}>
+              <BiFile size={72} style={{ color: 'var(--accent-primary)', marginBottom: '1.25rem' }} />
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: '0.75rem' }}>Preview not supported</h3>
+              <p style={{ color: 'var(--text-secondary)', maxWidth: '380px', fontSize: '0.9rem', marginBottom: '1.75rem', lineHeight: '1.6' }}>
                 Files formatted as DOCX, PPTX, or ZIP documents cannot be previewed natively in the browser. Please download this material to view its contents.
               </p>
               <button className="btn btn-primary" onClick={() => setIsDownloadOpen(true)}>
@@ -168,61 +189,36 @@ const ViewMaterial = () => {
 
         {/* Metadata Details Column */}
         <div className="glass-card" style={{ padding: '2rem', height: 'fit-content' }}>
-          <span className="badge badge-success" style={{ marginBottom: '1rem' }}>
+          <span className="badge badge-success" style={{ marginBottom: '1rem', display: 'inline-flex' }}>
             {material.category?.name || 'Academic Material'}
           </span>
           
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '1rem', lineHeight: '1.3' }}>
+          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '0.875rem', lineHeight: '1.35' }}>
             {material.title}
           </h2>
 
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: '1.6', marginBottom: '1.5rem' }}>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: '1.65', marginBottom: '1.5rem' }}>
             {material.description || 'No description provided for this material.'}
           </p>
 
-          <hr style={{ borderColor: 'var(--border-color)', margin: '1.5rem 0' }} />
+          <hr style={{ borderColor: 'var(--border-color)', margin: '1.5rem 0', borderWidth: '1px', borderStyle: 'solid', borderBottom: 'none' }} />
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Subject</span>
-              <span style={{ fontWeight: 700 }}>{material.subject}</span>
-            </div>
-            
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Department</span>
-              <span style={{ fontWeight: 700 }}>{Array.isArray(material.department) ? material.department.join(', ') : material.department}</span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Semester</span>
-              <span style={{ fontWeight: 700 }}>{material.semester}</span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Academic Year</span>
-              <span style={{ fontWeight: 700 }}>{material.year}</span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>File Name</span>
-              <span style={{ fontWeight: 700, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '160px' }} title={material.fileName}>
-                {material.fileName}
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>File Size</span>
-              <span style={{ fontWeight: 700 }}>{formatBytes(material.fileSize)}</span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Upload Date</span>
-              <span style={{ fontWeight: 700 }}>
-                {new Date(material.uploadDate).toLocaleDateString(undefined, { dateStyle: 'medium' })}
-              </span>
-            </div>
-
-            </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+            <MetaRow label="Subject" value={material.subject} />
+            <MetaRow label="Department" value={Array.isArray(material.department) ? material.department.join(', ') : material.department} />
+            <MetaRow label="Semester" value={material.semester} />
+            <MetaRow label="Academic Year" value={material.year} />
+            <MetaRow
+              label="File Name"
+              value={
+                <span title={material.fileName} style={{ maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'inline-block' }}>
+                  {material.fileName}
+                </span>
+              }
+            />
+            <MetaRow label="File Size" value={formatBytes(material.fileSize)} />
+            <MetaRow label="Upload Date" value={new Date(material.uploadDate).toLocaleDateString(undefined, { dateStyle: 'medium' })} />
+          </div>
 
           <button
             className="btn btn-primary"

@@ -57,10 +57,8 @@ const ManageCategories = () => {
     try {
       let res;
       if (editingId) {
-        // Edit Mode
         res = await api.put(`/categories/${editingId}`, { name: catName });
       } else {
-        // Create Mode
         res = await api.post('/categories', { name: catName });
       }
 
@@ -81,6 +79,8 @@ const ManageCategories = () => {
     setError('');
     setCatName(cat.name);
     setEditingId(cat._id);
+    // Scroll to form on mobile
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const cancelEdit = () => {
@@ -118,32 +118,22 @@ const ManageCategories = () => {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '2rem' }}>
-        <BiGridAlt size={24} style={{ color: 'var(--accent-primary)' }} />
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 800 }}>Manage Categories</h2>
+        <BiGridAlt size={22} style={{ color: 'var(--accent-primary)' }} />
+        <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0 }}>Manage Categories</h2>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '2rem' }} className="categories-grid">
+      {/* Responsive grid — controlled by CSS .categories-grid class */}
+      <div className="categories-grid">
         
         {/* Left Column: Form */}
         <div>
           <div className="glass-card" style={{ padding: '2rem', borderRadius: 'var(--radius-md)', position: 'sticky', top: '100px' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: '1.25rem' }}>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '1.25rem', margin: '0 0 1.25rem' }}>
               {editingId ? 'Edit Category' : 'Add New Category'}
             </h3>
 
             {error && (
-              <div style={{
-                padding: '0.6rem 0.8rem',
-                background: 'rgba(239, 68, 68, 0.1)',
-                color: 'var(--danger)',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                marginBottom: '1rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem'
-              }}>
+              <div className="alert alert-danger">
                 <BiXCircle /> {error}
               </div>
             )}
@@ -159,10 +149,11 @@ const ManageCategories = () => {
                   onChange={(e) => setCatName(e.target.value)}
                   required
                   disabled={formLoading}
+                  autoComplete="off"
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
+              <div style={{ display: 'flex', gap: '0.75rem' }}>
                 {editingId && (
                   <button
                     type="button"
@@ -176,11 +167,11 @@ const ManageCategories = () => {
                 )}
                 <button
                   type="submit"
-                  className="btn btn-primary"
+                  className={`btn btn-primary ${formLoading ? 'btn-loading' : ''}`}
                   style={{ flexGrow: 2 }}
                   disabled={formLoading}
                 >
-                  {formLoading ? 'Saving...' : editingId ? 'Update' : 'Create Category'}
+                  {formLoading ? '' : (editingId ? 'Update' : 'Create Category')}
                 </button>
               </div>
             </form>
@@ -190,20 +181,12 @@ const ManageCategories = () => {
         {/* Right Column: List Table */}
         <div>
           {loading ? (
-            <div style={{ textAlign: 'center', padding: '3rem' }}>
-              <div style={{
-                width: '32px',
-                height: '32px',
-                border: '3px solid var(--accent-glow)',
-                borderTopColor: 'var(--accent-primary)',
-                borderRadius: '50%',
-                animation: 'spin 1s linear infinite',
-                margin: '0 auto 1rem'
-              }} />
-              <p style={{ color: 'var(--text-secondary)' }}>Loading categories...</p>
+            <div className="page-loader" style={{ minHeight: '20vh' }}>
+              <div className="spinner" />
+              <p>Loading categories...</p>
             </div>
           ) : categories.length === 0 ? (
-            <div className="glass-card" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+            <div className="glass-card" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
               No categories exist. Create one using the form on the left.
             </div>
           ) : (
@@ -222,23 +205,25 @@ const ManageCategories = () => {
                       <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                         {cat.name}
                       </td>
-                      <td style={{ fontFamily: 'monospace', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                      <td style={{ fontFamily: 'monospace', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                         {cat.slug}
                       </td>
                       <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                        <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
                           <button
                             className="btn btn-secondary btn-icon"
-                            style={{ padding: '0.4rem', fontSize: '1.1rem', color: 'var(--accent-primary)' }}
-                            title="Edit"
+                            style={{ padding: '0.4rem', fontSize: '1rem', color: 'var(--accent-primary)' }}
+                            title="Edit category"
+                            aria-label={`Edit ${cat.name}`}
                             onClick={() => startEdit(cat)}
                           >
                             <BiEdit />
                           </button>
                           <button
                             className="btn btn-secondary btn-icon"
-                            style={{ padding: '0.4rem', fontSize: '1.1rem', color: 'var(--danger)' }}
-                            title="Delete"
+                            style={{ padding: '0.4rem', fontSize: '1rem', color: 'var(--danger)' }}
+                            title="Delete category"
+                            aria-label={`Delete ${cat.name}`}
                             onClick={() => triggerDelete(cat)}
                           >
                             <BiTrash />
@@ -267,15 +252,6 @@ const ManageCategories = () => {
 
       {/* Toast popup */}
       <Toast toast={toast} />
-
-      {/* Embedded CSS for responsive side layout */}
-      <style>{`
-        @media (max-width: 768px) {
-          .categories-grid {
-            grid-template-columns: 1fr !important;
-          }
-        }
-      `}</style>
     </div>
   );
 };

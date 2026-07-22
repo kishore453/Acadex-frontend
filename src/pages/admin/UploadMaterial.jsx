@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate as useNav, useParams as usePar, Link } from 'react-router-dom';
 import {
   BiCloudUpload,
@@ -6,7 +6,8 @@ import {
   BiCheckCircle,
   BiXCircle,
   BiFile,
-  BiImage
+  BiImage,
+  BiTrash
 } from 'react-icons/bi';
 
 import api from '../../services/api';
@@ -19,26 +20,27 @@ const UploadMaterial = () => {
   const isEditMode = !!id;
 
   // Form states
-  const [title, setTitle] = useState('');
-  const [subject, setSubject] = useState('');
+  const [title, setTitle]           = useState('');
+  const [subject, setSubject]       = useState('');
   const [department, setDepartment] = useState([]); // multi-select array
-  const [semester, setSemester] = useState('');
-  const [year, setYear] = useState('');
-  const [category, setCategory] = useState('');
+  const [semester, setSemester]     = useState('');
+  const [year, setYear]             = useState('');
+  const [category, setCategory]     = useState('');
   const [description, setDescription] = useState('');
-  const [status, setStatus] = useState('Active');
-  const [file, setFile] = useState(null);
-  const [thumbnail, setThumbnail] = useState(null);
+  const [status, setStatus]         = useState('Active');
+  const [file, setFile]             = useState(null);
+  const [thumbnail, setThumbnail]   = useState(null);
 
-  // File names for UI display
-  const [fileName, setFileName] = useState('');
-  const [thumbName, setThumbName] = useState('');
+  // File names / preview for UI display
+  const [fileName, setFileName]       = useState('');
+  const [thumbName, setThumbName]     = useState('');
+  const [thumbPreview, setThumbPreview] = useState(''); // base64 or object URL
 
-  // Dropdowns lists
+  // Dropdown lists
   const [categories, setCategories] = useState([]);
   const departments = DEPARTMENTS;
-  const semesters = SEMESTERS;
-  const years = YEARS;
+  const semesters   = SEMESTERS;
+  const years       = YEARS;
 
   // Department dropdown open/close
   const [deptOpen, setDeptOpen] = useState(false);
@@ -55,10 +57,11 @@ const UploadMaterial = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // App feedback
-  const [loading, setLoading] = useState(false);
-  const [toast, setToast] = useState(null);
-  const [error, setError] = useState('');
+  // App feedback — separate states for submit vs. page-level loading
+  const [submitting, setSubmitting]   = useState(false); // form submit loading
+  const [pageLoading, setPageLoading] = useState(false); // loading edit data
+  const [toast, setToast]             = useState(null);
+  const [error, setError]             = useState('');
 
   useEffect(() => {
     fetchCategories();
@@ -66,6 +69,15 @@ const UploadMaterial = () => {
       fetchMaterialDetails();
     }
   }, [id]);
+
+  // Clean up object URL on unmount
+  useEffect(() => {
+    return () => {
+      if (thumbPreview && thumbPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(thumbPreview);
+      }
+    };
+  }, [thumbPreview]);
 
   const fetchCategories = async () => {
     try {
@@ -79,7 +91,7 @@ const UploadMaterial = () => {
   };
 
   const fetchMaterialDetails = async () => {
-    setLoading(true);
+    setPageLoading(true);
     try {
       const res = await api.get(`/materials/${id}`);
       if (res.data.success) {
@@ -96,56 +108,77 @@ const UploadMaterial = () => {
         setStatus(doc.status || 'Active');
         setFileName(doc.fileName || '');
         setThumbName(doc.thumbnailUrl ? 'Current Thumbnail' : '');
+        if (doc.thumbnailUrl) {
+          setThumbPreview(`https://acadex-backend-76ch.onrender.com${doc.thumbnailUrl}`);
+        }
       }
     } catch (err) {
       showToast('danger', 'Failed to retrieve material details');
     } finally {
-      setLoading(false);
+      setPageLoading(false);
     }
   };
 
   const handleFileChange = (e) => {
     const selected = e.target.files[0];
-    if (selected) {
-      const ext = selected.name.substring(selected.name.lastIndexOf('.')).toLowerCase();
-      if (!['.pdf', '.docx', '.ppt', '.pptx', '.zip'].includes(ext)) {
-        setError('Unsupported document file format. Only PDF, DOCX, PPT, PPTX, and ZIP are allowed.');
-        setFile(null);
-        setFileName('');
-        return;
-      }
-      
-      // Check if file size exceeds 1GB (1024 * 1024 * 1024 bytes)
-const MAX_FILE_SIZE = 1024 * 1024 * 1024; // 1 GB
+    if (!selected) return;
 
-if (selected.size > MAX_FILE_SIZE) {
-  setError('File size exceeds the maximum limit of 1GB.');
-  setFile(null);
-  setFileName('');
-  return;
-
-      }
-
-      setError('');
-      setFile(selected);
-      setFileName(selected.name);
+    const ext = selected.name.substring(selected.name.lastIndexOf('.')).toLowerCase();
+    if (!['.pdf', '.docx', '.ppt', '.pptx', '.zip'].includes(ext)) {
+      setError('Unsupported document file format. Only PDF, DOCX, PPT, PPTX, and ZIP are allowed.');
+      setFile(null);
+      setFileName('');
+      return;
     }
+
+    const MAX_FILE_SIZE = 1024 * 1024 * 1024; // 1 GB
+    if (selected.size > MAX_FILE_SIZE) {
+      setError('File size exceeds the maximum limit of 1GB.');
+      setFile(null);
+      setFileName('');
+      return;
+    }
+
+    setError('');
+    setFile(selected);
+    setFileName(selected.name);
   };
 
   const handleThumbChange = (e) => {
     const selected = e.target.files[0];
-    if (selected) {
-      const ext = selected.name.substring(selected.name.lastIndexOf('.')).toLowerCase();
-      if (!['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(ext)) {
-        setError('Unsupported thumbnail format. Only JPG, JPEG, PNG, WEBP, and GIF images are allowed.');
-        setThumbnail(null);
-        setThumbName('');
-        return;
-      }
-      setError('');
-      setThumbnail(selected);
-      setThumbName(selected.name);
+    if (!selected) return;
+
+    const ext = selected.name.substring(selected.name.lastIndexOf('.')).toLowerCase();
+    if (!['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(ext)) {
+      setError('Unsupported thumbnail format. Only JPG, JPEG, PNG, WEBP, and GIF images are allowed.');
+      setThumbnail(null);
+      setThumbName('');
+      setThumbPreview('');
+      return;
     }
+
+    setError('');
+    setThumbnail(selected);
+    setThumbName(selected.name);
+
+    // Generate instant local preview using Object URL (fast, no base64 overhead)
+    if (thumbPreview && thumbPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(thumbPreview);
+    }
+    const objectUrl = URL.createObjectURL(selected);
+    setThumbPreview(objectUrl);
+  };
+
+  const clearThumbnail = () => {
+    setThumbnail(null);
+    setThumbName('');
+    if (thumbPreview && thumbPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(thumbPreview);
+    }
+    setThumbPreview('');
+    // Reset the file input
+    const input = document.getElementById('thumb-upload');
+    if (input) input.value = '';
   };
 
   const handleSubmit = async (e) => {
@@ -163,7 +196,7 @@ if (selected.size > MAX_FILE_SIZE) {
       return;
     }
 
-    setLoading(true);
+    setSubmitting(true);
     const formData = new FormData();
     formData.append('title', title);
     formData.append('subject', subject);
@@ -196,7 +229,7 @@ if (selected.size > MAX_FILE_SIZE) {
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to submit form. Check your inputs.');
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
@@ -205,9 +238,19 @@ if (selected.size > MAX_FILE_SIZE) {
     setTimeout(() => setToast(null), 3000);
   };
 
+  // Show full page loader while fetching edit data
+  if (pageLoading) {
+    return (
+      <div className="page-loader">
+        <div className="spinner" />
+        <p>Loading material details...</p>
+      </div>
+    );
+  }
+
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2rem', flexWrap: 'wrap', gap: '0.75rem' }}>
         <h2 style={{ fontSize: '1.5rem', fontWeight: 800 }}>
           {isEditMode ? 'Edit Study Material' : 'Upload Study Material'}
         </h2>
@@ -217,24 +260,13 @@ if (selected.size > MAX_FILE_SIZE) {
       </div>
 
       {error && (
-        <div style={{
-          padding: '0.75rem 1rem',
-          background: 'rgba(239, 68, 68, 0.1)',
-          color: 'var(--danger)',
-          borderRadius: 'var(--radius-sm)',
-          fontSize: '0.85rem',
-          fontWeight: 600,
-          marginBottom: '1.5rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem'
-        }}>
+        <div className="alert alert-danger">
           <BiXCircle /> {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="glass-card" style={{ padding: '2.5rem', borderRadius: 'var(--radius-md)' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }} className="form-grid">
+        <div className="form-grid">
           
           {/* Title */}
           <div className="form-group">
@@ -246,6 +278,7 @@ if (selected.size > MAX_FILE_SIZE) {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
+              disabled={submitting}
             />
           </div>
 
@@ -259,34 +292,33 @@ if (selected.size > MAX_FILE_SIZE) {
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               required
+              disabled={submitting}
             />
           </div>
 
           {/* Department - Click-to-open dropdown multi-select */}
           <div className="form-group" style={{ gridColumn: 'span 2', position: 'relative' }} ref={deptRef}>
             <label className="form-label">
-              Department * <span style={{ fontWeight: 400, color: 'var(--text-muted)', fontSize: '0.8rem' }}>(Select one or more)</span>
+              Department *{' '}
+              <span style={{ fontWeight: 400, color: 'var(--text-muted)', fontSize: '0.8rem' }}>(Select one or more)</span>
             </label>
 
-            {/* Trigger — looks like the original select */}
+            {/* Trigger */}
             <div
-              onClick={() => setDeptOpen(o => !o)}
+              onClick={() => !submitting && setDeptOpen(o => !o)}
               className="form-input"
               style={{
-                cursor: 'pointer',
+                cursor: submitting ? 'not-allowed' : 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 userSelect: 'none',
-                marginTop: '0.35rem'
+                opacity: submitting ? 0.6 : 1
               }}
             >
               <span style={{ color: department.length === 0 ? 'var(--text-muted)' : 'var(--text-primary)', fontSize: '0.9rem' }}>
-                {department.length === 0
-                  ? 'Select Department'
-                  : department.join(', ')}
+                {department.length === 0 ? 'Select Department' : department.join(', ')}
               </span>
-              {/* Arrow icon */}
               <span style={{
                 borderLeft: '5px solid transparent',
                 borderRight: '5px solid transparent',
@@ -298,7 +330,7 @@ if (selected.size > MAX_FILE_SIZE) {
               }} />
             </div>
 
-            {/* Dropdown list — only visible when open */}
+            {/* Dropdown list */}
             {deptOpen && (
               <div style={{
                 position: 'absolute',
@@ -350,7 +382,6 @@ if (selected.size > MAX_FILE_SIZE) {
                           }
                         }}
                       />
-                      {/* Round dot */}
                       <span style={{
                         width: '14px',
                         height: '14px',
@@ -375,7 +406,6 @@ if (selected.size > MAX_FILE_SIZE) {
             )}
           </div>
 
-
           {/* Category */}
           <div className="form-group">
             <label className="form-label">Category *</label>
@@ -384,6 +414,7 @@ if (selected.size > MAX_FILE_SIZE) {
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               required
+              disabled={submitting}
             >
               <option value="">Select Category</option>
               {categories.map((cat) => (
@@ -400,6 +431,7 @@ if (selected.size > MAX_FILE_SIZE) {
               value={semester}
               onChange={(e) => setSemester(e.target.value)}
               required
+              disabled={submitting}
             >
               <option value="">Select Semester</option>
               {semesters.map((sem) => (
@@ -416,6 +448,7 @@ if (selected.size > MAX_FILE_SIZE) {
               value={year}
               onChange={(e) => setYear(e.target.value)}
               required
+              disabled={submitting}
             >
               <option value="">Select Year</option>
               {years.map((y) => (
@@ -433,7 +466,7 @@ if (selected.size > MAX_FILE_SIZE) {
               placeholder="Provide a summary of what this document covers..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              style={{ resize: 'vertical' }}
+              disabled={submitting}
             />
           </div>
 
@@ -447,26 +480,16 @@ if (selected.size > MAX_FILE_SIZE) {
                 onChange={handleFileChange}
                 style={{ display: 'none' }}
                 accept=".pdf,.docx,.ppt,.pptx,.zip"
+                disabled={submitting}
               />
-              <label htmlFor="doc-upload" className="file-dropzone">
+              <label htmlFor="doc-upload" className="file-dropzone" style={{ cursor: submitting ? 'not-allowed' : 'pointer' }}>
                 <BiCloudUpload className="file-dropzone-icon" />
-                <span style={{ fontWeight: 600 }}>Click to browse document file</span>
+                <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>Click to browse document file</span>
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                   Supports PDF, DOCX, PPT, PPTX, ZIP (Max 1GB)
                 </span>
                 {fileName && (
-                  <div style={{
-                    marginTop: '0.5rem',
-                    padding: '0.4rem 0.8rem',
-                    background: 'var(--accent-glow)',
-                    color: 'var(--accent-primary)',
-                    borderRadius: 'var(--radius-sm)',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem'
-                  }}>
+                  <div className="dropzone-selected" style={{ background: 'var(--accent-glow)', color: 'var(--accent-primary)' }}>
                     <BiFile /> {fileName}
                   </div>
                 )}
@@ -484,55 +507,83 @@ if (selected.size > MAX_FILE_SIZE) {
                 onChange={handleThumbChange}
                 style={{ display: 'none' }}
                 accept="image/*"
+                disabled={submitting}
               />
-              <label htmlFor="thumb-upload" className="file-dropzone">
-                <BiCloudUpload className="file-dropzone-icon" />
-                <span style={{ fontWeight: 600 }}>Click to browse image file</span>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  Supports JPG, JPEG, PNG, WEBP, GIF
-                </span>
-                {thumbName && (
-                  <div style={{
-                    marginTop: '0.5rem',
-                    padding: '0.4rem 0.8rem',
-                    background: 'rgba(16, 185, 129, 0.1)',
-                    color: 'var(--success)',
-                    borderRadius: 'var(--radius-sm)',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem'
-                  }}>
-                    <BiImage /> {thumbName}
+
+              {/* Show preview if thumbnail is selected */}
+              {thumbPreview ? (
+                <div className="thumb-preview-wrap">
+                  <img
+                    src={thumbPreview}
+                    alt="Thumbnail preview"
+                    className="thumb-preview-img"
+                  />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p className="thumb-preview-name">
+                      {thumbName}
+                    </p>
+                    <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                      Thumbnail ready
+                    </p>
                   </div>
-                )}
-              </label>
+                  <button
+                    type="button"
+                    onClick={clearThumbnail}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--danger)',
+                      cursor: 'pointer',
+                      padding: '0.25rem',
+                      fontSize: '1.1rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      flexShrink: 0
+                    }}
+                    title="Remove thumbnail"
+                    aria-label="Remove thumbnail"
+                  >
+                    <BiTrash />
+                  </button>
+                </div>
+              ) : (
+                <label htmlFor="thumb-upload" className="file-dropzone" style={{ cursor: submitting ? 'not-allowed' : 'pointer' }}>
+                  <BiImage className="file-dropzone-icon" style={{ color: 'var(--text-muted)' }} />
+                  <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>Click to browse image file</span>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    Supports JPG, JPEG, PNG, WEBP, GIF
+                  </span>
+                </label>
+              )}
             </div>
           </div>
 
           {/* Status */}
           <div className="form-group" style={{ gridColumn: 'span 2' }}>
             <label className="form-label">Material Catalog Status</label>
-            <div style={{ display: 'flex', gap: '1.5rem', marginTop: '0.25rem' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 600 }}>
+            <div style={{ display: 'flex', gap: '2rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem' }}>
                 <input
                   type="radio"
                   name="status"
                   value="Active"
                   checked={status === 'Active'}
                   onChange={() => setStatus('Active')}
+                  disabled={submitting}
                 />
+                <BiCheckCircle style={{ color: 'var(--success)' }} />
                 Active (Visible to Students)
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 600 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem' }}>
                 <input
                   type="radio"
                   name="status"
                   value="Inactive"
                   checked={status === 'Inactive'}
                   onChange={() => setStatus('Inactive')}
+                  disabled={submitting}
                 />
+                <BiXCircle style={{ color: 'var(--danger)' }} />
                 Inactive (Hidden from Students)
               </label>
             </div>
@@ -540,35 +591,26 @@ if (selected.size > MAX_FILE_SIZE) {
 
         </div>
 
-        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end', marginTop: '2.5rem' }}>
+        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end', marginTop: '2.5rem', flexWrap: 'wrap' }}>
           <Link to="/admin/materials" className="btn btn-secondary" style={{ padding: '0.85rem 2rem' }}>
             Cancel
           </Link>
           <button
             type="submit"
-            className="btn btn-primary"
-            style={{ padding: '0.85rem 2rem' }}
-            disabled={loading}
+            className={`btn btn-primary ${submitting ? 'btn-loading' : ''}`}
+            style={{ padding: '0.85rem 2.5rem', minWidth: '180px' }}
+            disabled={submitting}
           >
-            {loading ? 'Submitting Form...' : isEditMode ? 'Save Changes' : 'Upload Material'}
+            {submitting
+              ? (isEditMode ? 'Saving Changes...' : 'Uploading...')
+              : (isEditMode ? 'Save Changes' : 'Upload Material')
+            }
           </button>
         </div>
       </form>
 
       {/* Toast notifications */}
       <Toast toast={toast} />
-
-      {/* Inline styles for responsive form */}
-      <style>{`
-        @media (max-width: 768px) {
-          .form-grid {
-            grid-template-columns: 1fr !important;
-          }
-          .form-group {
-            grid-column: span 1 !important;
-          }
-        }
-      `}</style>
     </div>
   );
 };

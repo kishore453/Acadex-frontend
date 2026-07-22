@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Outlet, useNavigate, Link } from 'react-router-dom';
-import { BiMenu, BiBookOpen, BiHome } from 'react-icons/bi';
+import { Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
+import { BiMenu, BiHome } from 'react-icons/bi';
 import Sidebar from '../../components/Sidebar';
 
 const AdminLayout = ({ settings = {} }) => {
-  const navigate = useNavigate();
+  const navigate  = useNavigate();
+  const location  = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Authenticate Admin
@@ -14,6 +15,20 @@ const AdminLayout = ({ settings = {} }) => {
       navigate('/login');
     }
   }, [navigate]);
+
+  // Close sidebar on route change (mobile)
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
+
+  // Close sidebar on Escape
+  useEffect(() => {
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setSidebarOpen(false);
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, []);
 
   return (
     <div className="admin-layout">
@@ -26,25 +41,19 @@ const AdminLayout = ({ settings = {} }) => {
 
       {/* Admin content wrapper */}
       <div className="admin-main">
-        {/* Admin Header (especially for mobile viewports) */}
-        <header style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          paddingBottom: '2rem',
-          borderBottom: '1px solid var(--border-color)',
-          marginBottom: '2.5rem'
-        }}>
+        {/* Admin Header */}
+        <header className="admin-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            {/* Hamburger - visibility is controlled by CSS class, not inline style */}
             <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              style={{ display: 'none', border: 'none', background: 'transparent' }}
-              className="btn btn-secondary btn-icon mobile-hamburger"
-              aria-label="Toggle menu"
+              onClick={() => setSidebarOpen(prev => !prev)}
+              className="mobile-hamburger"
+              aria-label="Toggle sidebar menu"
+              aria-expanded={sidebarOpen}
             >
-              <BiMenu size={24} />
+              <BiMenu size={22} />
             </button>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800 }}>Staff Administration</h1>
+            <h1 style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0 }}>Staff Administration</h1>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -58,32 +67,6 @@ const AdminLayout = ({ settings = {} }) => {
         {/* Nested Routing Render */}
         <Outlet />
       </div>
-
-      {/* Styling specific to header mobile burger */}
-      <style>{`
-        .mobile-hamburger {
-          display: none;
-          cursor: pointer;
-          padding: 0.5rem;
-          border-radius: var(--radius-sm);
-          background: var(--bg-secondary);
-          border: 1px solid var(--border-color);
-          color: var(--text-primary);
-        }
-        .hide-mobile {
-          display: inline;
-        }
-        @media (max-width: 992px) {
-          .mobile-hamburger {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-          }
-          .hide-mobile {
-            display: none;
-          }
-        }
-      `}</style>
     </div>
   );
 };
